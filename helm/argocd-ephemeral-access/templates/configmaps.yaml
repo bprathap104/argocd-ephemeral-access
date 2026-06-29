@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-cm
+  namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+data:
+  {{- if .Values.backend.config }}
+  {{- toYaml .Values.backend.config | nindent 2 }}
+  {{- else }}
+  {}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: controller-cm
+  namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+data: {}

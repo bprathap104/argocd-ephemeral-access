@@ -1,0 +1,92 @@
+# Homelab overlay for the official Argo CD Helm chart.
+# https://github.com/argoproj/argo-helm/tree/main/charts/argo-cd
+#
+# Install:
+#   helm repo add argo https://argoproj.github.io/argo-helm
+#   helm repo update
+#   helm upgrade --install argocd argo/argo-cd \
+#     -n argocd --create-namespace \
+#     -f helm/argo-cd/values-homelab-ephemeral.yaml \
+#     --set-json 'configs.secret.extra={"oidc.keycloak.clientSecret":"'"$ARGOCD_CLIENT_SECRET"'"}'
+#
+# Pass the plaintext client secret (from .env / Keycloak). Do not base64-encode it;
+# the chart encodes values when writing argocd-secret.
+#
+# Requires: OpenLDAP + Keycloak identity stack (ArgoCDClaim, email in token).
+# Install argocd-ephemeral-access chart separately (helm/argocd-ephemeral-access).
+
+global:
+  domain: argocd.local
+  # Pin Argo CD 3.4.x for ephemeral-access v1.1.0 compatibility.
+  image:
+    tag: v3.4.4
+  # Resolve Keycloak from inside the cluster (Kind: adjust IP if your gateway differs).
+  hostAliases:
+    - ip: "172.17.0.1"
+      hostnames:
+        - keycloak.local
+
+configs:
+  cm:
+    url: https://argocd.local:8443
+    oidc.config: |
+      name: Keycloak
+      issuer: http://keycloak.local:8180/realms/tools
+      clientID: argocd
+      clientSecret: $oidc.keycloak.clientSecret
+      requestedScopes:
+        - openid
+        - profile
+        - email
+        - ArgoCDClaim
+      requestedIDTokenClaims:
+        ArgoCDClaim:
+          essential: true
+    # Ephemeral-access backend (namespace from local chart).
+    extension.config.ephemeral: |
+      services:
+      - url: http://backend.argocd-ephemeral-access.svc
+
+  params:
+    server.enable.proxy.extension: "true"
+
+  rbac:
+    policy.default: role:readonly
+    scopes: "[email, ArgoCDClaim]"
+    policy.csv: |
+      g, argocdaz-am-admin, role:admin
+      g, argocdaz-am-readonly, role:readonly
+      p, role:readonly, extensions, invoke, ephemeral, allow
+
+  secret:
+    createSecret: true
+    # Plaintext Keycloak client secret at install time, e.g.:
+    # --set-json 'configs.secret.extra={"oidc.keycloak.clientSecret":"'"$ARGOCD_CLIENT_SECRET"'"}'
+    extra: {}
+
+server:
+  service:
+    type: NodePort
+    nodePortHttp: 30080
+    nodePortHttps: 30443
+
+  extensions:
+    enabled: true
+    image:
+      repository: quay.io/argoprojlabs/argocd-extension-installer
+      tag: v0.0.8
+    extensionList:
+      - name: extension-ephemeral-access
+        env:
+          - name: EXTENSION_NAME
+            value: ephemeral-access
+          - name: EXTENSION_URL
+            value: https://github.com/argoproj-labs/argocd-ephemeral-access/releases/download/v1.1.0/extension.tar.gz
+          - name: EXTENSION_CHECKSUM_URL
+            value: https://github.com/argoproj-labs/argocd-ephemeral-access/releases/download/v1.1.0/extension_checksums.txt
+          - name: EXTENSION_JS_VARS
+            value: |
+              {
+                "EPHEMERAL_ACCESS_DEFAULT_DISPLAY_ACCESS": "Read",
+                "EPHEMERAL_ACCESS_DEFAULT_TARGET_ROLE": "elevated-write"
+              }

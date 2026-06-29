@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backend
+  namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: controller
+  namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: leader-election-role
+  namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: leader-election-rolebinding
+  namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: leader-election-role
+subjects:
+  - kind: ServiceAccount
+    name: controller
+    namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "argocd-ephemeral-access.fullname" . }}-backend
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "list"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["appprojects"]
+    verbs: ["get", "list"]
+  - apiGroups: ["ephemeral-access.argoproj-labs.io"]
+    resources: ["accessrequests"]
+    verbs: ["create", "get", "list", "watch"]
+  - apiGroups: ["ephemeral-access.argoproj-labs.io"]
+    resources: ["roletemplates"]
+    verbs: ["get"]
+  - apiGroups: ["ephemeral-access.argoproj-labs.io"]
+    resources: ["accessbindings"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "argocd-ephemeral-access.fullname" . }}-backend
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "argocd-ephemeral-access.fullname" . }}-backend
+subjects:
+  - kind: ServiceAccount
+    name: backend
+    namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "argocd-ephemeral-access.fullname" . }}-controller
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+    app.kubernetes.io/component: controller
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["appprojects"]
+    verbs: ["get", "list", "patch", "update", "watch"]
+  - apiGroups: ["ephemeral-access.argoproj-labs.io"]
+    resources: ["accessrequests"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+  - apiGroups: ["ephemeral-access.argoproj-labs.io"]
+    resources: ["accessrequests/finalizers", "roletemplates/finalizers"]
+    verbs: ["update"]
+  - apiGroups: ["ephemeral-access.argoproj-labs.io"]
+    resources: ["accessrequests/status", "roletemplates/status"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: ["ephemeral-access.argoproj-labs.io"]
+    resources: ["roletemplates"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "argocd-ephemeral-access.fullname" . }}-controller
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "argocd-ephemeral-access.fullname" . }}-controller
+subjects:
+  - kind: ServiceAccount
+    name: controller
+    namespace: {{ include "argocd-ephemeral-access.namespace" . }}

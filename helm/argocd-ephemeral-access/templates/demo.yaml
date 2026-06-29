@@ -1,0 +1,48 @@
+{{- if .Values.demo.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.demo.guestbookNamespace }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: {{ .Values.demo.appProject.name }}
+  namespace: {{ .Values.demo.appProject.argocdNamespace }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+spec:
+  description: Demo project for ephemeral elevated access
+  sourceRepos:
+    - https://github.com/argoproj/argocd-example-apps.git
+  destinations:
+    - namespace: {{ .Values.demo.guestbookNamespace }}
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .Values.demo.application.name }}
+  namespace: {{ .Values.demo.appProject.argocdNamespace }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+    ephemeral-access/enabled: "true"
+spec:
+  project: {{ .Values.demo.appProject.name }}
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps.git
+    targetRevision: HEAD
+    path: guestbook
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.demo.guestbookNamespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+{{- end }}

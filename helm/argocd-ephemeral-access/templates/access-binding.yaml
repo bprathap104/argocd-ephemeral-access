@@ -1,0 +1,16 @@
+{{- if .Values.accessBinding.enabled }}
+apiVersion: ephemeral-access.argoproj-labs.io/v1alpha1
+kind: AccessBinding
+metadata:
+  name: {{ .Values.accessBinding.name }}
+  namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+spec:
+  ordinal: {{ .Values.accessBinding.ordinal }}
+  friendlyName: {{ .Values.accessBinding.friendlyName | quote }}
+  subjects:
+    {{- toYaml .Values.accessBinding.subjects | nindent 4 }}
+  roleTemplateRef:
+    name: {{ .Values.accessBinding.roleTemplateRef }}
+{{- end }}

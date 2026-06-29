@@ -1,0 +1,14 @@
+apiVersion: v2
+name: argocd-ephemeral-access
+description: argoproj-labs ephemeral access backend, controller, and homelab RBAC CRs
+type: application
+version: 0.1.0
+appVersion: "1.1.0"
+kubeVersion: ">=1.24.0-0"
+keywords:
+  - argocd
+  - ephemeral-access
+  - rbac
+home: https://github.com/argoproj-labs/argocd-ephemeral-access
+sources:
+  - https://github.com/argoproj-labs/argocd-ephemeral-access

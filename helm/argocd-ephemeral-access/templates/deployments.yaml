@@ -1,0 +1,164 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: backend
+      app.kubernetes.io/name: argocd-ephemeral-access
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: backend
+      labels:
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/name: argocd-ephemeral-access
+    spec:
+      serviceAccountName: backend
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["backend"]
+          ports:
+            - name: backend
+              containerPort: 8888
+              protocol: TCP
+            - name: metrics
+              containerPort: 8091
+              protocol: TCP
+          env:
+            - name: EPHEMERAL_BACKEND_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: EPHEMERAL_LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-cm
+                  key: backend.log.level
+                  optional: true
+            - name: EPHEMERAL_LOG_FORMAT
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-cm
+                  key: backend.log.format
+                  optional: true
+            - name: EPHEMERAL_BACKEND_METRICS_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-cm
+                  key: backend.metrics.port
+                  optional: true
+            - name: EPHEMERAL_BACKEND_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-cm
+                  key: backend.port
+                  optional: true
+            - name: EPHEMERAL_BACKEND_DEFAULT_ACCESS_DURATION
+              valueFrom:
+                configMapKeyRef:
+                  name: backend-cm
+                  key: backend.defaultAccessDuration
+                  optional: true
+          livenessProbe:
+            tcpSocket:
+              port: 8888
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            tcpSocket:
+              port: 8888
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: controller
+  namespace: {{ include "argocd-ephemeral-access.namespace" . }}
+  labels:
+    {{- include "argocd-ephemeral-access.labels" . | nindent 4 }}
+    app.kubernetes.io/component: controller
+spec:
+  replicas: {{ .Values.controller.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: controller
+      app.kubernetes.io/name: argocd-ephemeral-access
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: controller
+      labels:
+        app.kubernetes.io/component: controller
+        app.kubernetes.io/name: argocd-ephemeral-access
+    spec:
+      serviceAccountName: controller
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: controller
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["controller"]
+          ports:
+            - name: metrics
+              containerPort: 8090
+              protocol: TCP
+          env:
+            - name: EPHEMERAL_CONTROLLER_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: EPHEMERAL_LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: controller-cm
+                  key: controller.log.level
+                  optional: true
+            - name: EPHEMERAL_REQUEUE_INTERVAL
+              valueFrom:
+                configMapKeyRef:
+                  name: controller-cm
+                  key: controller.requeue.interval
+                  optional: true
+            - name: EPHEMERAL_REQUEST_TIMEOUT
+              valueFrom:
+                configMapKeyRef:
+                  name: controller-cm
+                  key: controller.request.timeout
+                  optional: true
+          livenessProbe:
+            tcpSocket:
+              port: 8090
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            tcpSocket:
+              port: 8090
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

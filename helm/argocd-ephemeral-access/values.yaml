@@ -1,0 +1,54 @@
+# Default values for argocd-ephemeral-access homelab chart.
+
+nameOverride: ""
+fullnameOverride: ""
+
+# CRDs ship in chart crds/ (Helm installs them before other resources).
+# Use --skip-crds on upgrade when CRDs are already on the cluster.
+
+# Release namespace (create with: helm install -n argocd-ephemeral-access --create-namespace)
+namespace:
+  name: argocd-ephemeral-access
+
+image:
+  repository: quay.io/argoprojlabs/argocd-ephemeral-access
+  tag: v1.1.0
+  pullPolicy: Always
+
+backend:
+  replicas: 1
+  config:
+    # Optional keys (see upstream backend-cm):
+    backend.defaultAccessDuration: "2m"
+
+controller:
+  replicas: 1
+
+roleTemplate:
+  enabled: true
+  name: elevated-write
+  description: temporary write access for application {{.application}}
+  policies:
+    - p, {{.role}}, applications, sync, {{.project}}/{{.application}}, allow
+    - p, {{.role}}, applications, action/*, {{.project}}/{{.application}}, allow
+    - p, {{.role}}, applications, delete/*/Pod/*/*, {{.project}}/{{.application}}, allow
+    - p, {{.role}}, applications, delete/*/*/*/*, {{.project}}/{{.application}}, allow
+
+accessBinding:
+  enabled: true
+  name: readonly-elevated-access
+  friendlyName: Elevated Write
+  ordinal: 1
+  # LDAP group names from OpenLDAP / ArgoCDClaim token
+  subjects:
+    - argocdaz-am-readonly
+  roleTemplateRef: elevated-write
+
+demo:
+  enabled: true
+  guestbookNamespace: guestbook
+  appProject:
+    name: demo
+    argocdNamespace: argocd
+  application:
+    name: guestbook

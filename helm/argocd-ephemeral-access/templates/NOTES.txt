@@ -1,0 +1,18 @@
+{{- if .Values.roleTemplate.enabled }}
+RoleTemplate {{ .Values.roleTemplate.name }} installed in {{ include "argocd-ephemeral-access.namespace" . }}.
+{{- end }}
+{{- if .Values.accessBinding.enabled }}
+AccessBinding {{ .Values.accessBinding.name }} subjects: {{ join ", " .Values.accessBinding.subjects }}.
+{{- end }}
+{{- if .Values.demo.enabled }}
+Demo Application {{ .Values.demo.application.name }} (project {{ .Values.demo.appProject.name }}) created.
+{{- end }}
+
+Backend service: http://backend.{{ include "argocd-ephemeral-access.namespace" . }}.svc
+
+Ensure Argo CD is configured with:
+  - extension.config.ephemeral pointing at the backend URL above
+  - server.enable.proxy.extension: "true"
+  - RBAC: scopes [email, ArgoCDClaim] and extensions invoke policy
+
+See helm/README.md and docs/important/argocd-ephemeral-access.md
