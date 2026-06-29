@@ -1,0 +1,17 @@
+# Demo AppProject for ephemeral access testing.
+# Ephemeral access requires Applications tied to a non-default AppProject.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: demo
+  namespace: argocd
+spec:
+  description: Demo project for ephemeral elevated access
+  sourceRepos:
+    - https://github.com/argoproj/argocd-example-apps.git
+  destinations:
+    - namespace: guestbook
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace

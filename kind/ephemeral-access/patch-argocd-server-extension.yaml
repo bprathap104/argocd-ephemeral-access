@@ -1,0 +1,40 @@
+# Strategic merge patch for argocd-server to install the ephemeral-access UI extension.
+# Apply: kubectl patch deployment argocd-server -n argocd --patch-file kind/ephemeral-access/patch-argocd-server-extension.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: argocd-server
+  namespace: argocd
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: extension-ephemeral-access
+          image: quay.io/argoprojlabs/argocd-extension-installer:v0.0.8
+          env:
+            - name: EXTENSION_NAME
+              value: ephemeral-access
+            - name: EXTENSION_URL
+              value: https://github.com/argoproj-labs/argocd-ephemeral-access/releases/download/v1.1.0/extension.tar.gz
+            - name: EXTENSION_CHECKSUM_URL
+              value: https://github.com/argoproj-labs/argocd-ephemeral-access/releases/download/v1.1.0/extension_checksums.txt
+            - name: EXTENSION_JS_VARS
+              value: |
+                {
+                  "EPHEMERAL_ACCESS_DEFAULT_DISPLAY_ACCESS": "Read",
+                  "EPHEMERAL_ACCESS_DEFAULT_TARGET_ROLE": "elevated-write"
+                }
+          volumeMounts:
+            - name: extensions
+              mountPath: /tmp/extensions/
+          securityContext:
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+      containers:
+        - name: argocd-server
+          volumeMounts:
+            - name: extensions
+              mountPath: /tmp/extensions/
+      volumes:
+        - name: extensions
+          emptyDir: {}

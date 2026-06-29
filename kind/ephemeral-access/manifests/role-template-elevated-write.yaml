@@ -1,0 +1,13 @@
+apiVersion: ephemeral-access.argoproj-labs.io/v1alpha1
+kind: RoleTemplate
+metadata:
+  name: elevated-write
+  namespace: argocd-ephemeral-access
+spec:
+  description: temporary write access for application {{.application}}
+  name: elevated-write
+  policies:
+    - p, {{.role}}, applications, sync, {{.project}}/{{.application}}, allow
+    - p, {{.role}}, applications, action/*, {{.project}}/{{.application}}, allow
+    - p, {{.role}}, applications, delete/*/Pod/*/*, {{.project}}/{{.application}}, allow
+    - p, {{.role}}, applications, delete/*/*/*/*, {{.project}}/{{.application}}, allow

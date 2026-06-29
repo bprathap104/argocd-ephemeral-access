@@ -1,0 +1,13 @@
+# Only members of LDAP/Keycloak group argocdaz-am-readonly (user jane) may request elevated access.
+apiVersion: ephemeral-access.argoproj-labs.io/v1alpha1
+kind: AccessBinding
+metadata:
+  name: readonly-elevated-access
+  namespace: argocd-ephemeral-access
+spec:
+  ordinal: 1
+  friendlyName: Elevated Write
+  subjects:
+    - argocdaz-am-readonly
+  roleTemplateRef:
+    name: elevated-write
